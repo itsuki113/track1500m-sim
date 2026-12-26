@@ -39,25 +39,25 @@ test('400m formula branch temp >= base', () => {
   assert.ok(Math.abs(res.time1000 - 268.0) < 1e-9);
 });
 
-// 3. Max stats base1500m and floor at 195.0s
-test('Max stats stay above 195.0s base time, and hard floor caps at 195.0s', () => {
+// 3. Max core stats (one at 120, two at 105) and hard floor at 195.0s
+test('Core stats cap and hard floor at 195.0s', () => {
   const maxPred = E.calculatePredictedTimes({
-    speed: E.STAT_CAPS.speed,
-    speedEndurance: E.STAT_CAPS.speedEndurance,
-    stamina: E.STAT_CAPS.stamina,
-    physical: E.STAT_CAPS.physical,
-    raceIQ: E.STAT_CAPS.raceIQ,
+    speed: 105,
+    speedEndurance: 105,
+    stamina: 120,
+    physical: 150,
+    raceIQ: 150,
   });
   assert.ok(maxPred.base1500 >= 195.0, `Max stats base1500 ${maxPred.base1500} < 195.0`);
   assert.ok(maxPred.base1500 < 210.0, `Max stats base1500 ${maxPred.base1500} should be near world record`);
 
   // Artificial super-stats should be clamped at 195.0
   const crazyPred = E.calculatePredictedTimes({
-    speed: 130,
-    speedEndurance: 130,
-    stamina: 130,
-    physical: 130,
-    raceIQ: 130,
+    speed: 120,
+    speedEndurance: 120,
+    stamina: 120,
+    physical: 200,
+    raceIQ: 200,
   });
   assert.strictEqual(crazyPred.base1500, 195.0);
 });
@@ -114,51 +114,51 @@ test('Full career calendar (123 weeks) and exact race schedule', () => {
   assert.strictEqual(E.isRaceWeek(2, 3, 3), true);
 });
 
-// 6. Training gain probability buckets (exact boundary checks)
-test('Training gain exact probability boundaries', () => {
-  // < 100 normal: 0..49.99->2, 50..78.99->1, 79..93.99->3, 94..96.99->4, 97..98.99->5, 99..99.99->10
-  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.0), 2);
-  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.499), 2);
-  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.50), 1);
-  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.789), 1);
-  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.79), 3);
-  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.939), 3);
-  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.94), 4);
-  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.969), 4);
-  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.97), 5);
-  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.989), 5);
-  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.99), 10);
+// 6. Training gain probability buckets (exact boundary checks, 1/5 scaled)
+test('Training gain exact probability boundaries (1/5 scale)', () => {
+  // < 100 normal: 0..49.99->0.4, 50..78.99->0.2, 79..93.99->0.6, 94..96.99->0.8, 97..98.99->1.0, 99..99.99->2.0
+  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.0), 0.4);
+  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.499), 0.4);
+  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.50), 0.2);
+  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.789), 0.2);
+  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.79), 0.6);
+  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.939), 0.6);
+  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.94), 0.8);
+  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.969), 0.8);
+  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.97), 1.0);
+  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.989), 1.0);
+  assert.strictEqual(E.rollTrainingGain('dash', 50, () => 0.99), 2.0);
 
-  // >= 100 normal: 0..49.99->2, 50..84.99->1, 85..94.99->3, 95..99.99->5
-  assert.strictEqual(E.rollTrainingGain('dash', 100, () => 0.499), 2);
-  assert.strictEqual(E.rollTrainingGain('dash', 100, () => 0.50), 1);
-  assert.strictEqual(E.rollTrainingGain('dash', 100, () => 0.849), 1);
-  assert.strictEqual(E.rollTrainingGain('dash', 100, () => 0.85), 3);
-  assert.strictEqual(E.rollTrainingGain('dash', 100, () => 0.949), 3);
-  assert.strictEqual(E.rollTrainingGain('dash', 100, () => 0.95), 5);
+  // >= 100 normal: 0..49.99->0.4, 50..84.99->0.2, 85..94.99->0.6, 95..99.99->1.0
+  assert.strictEqual(E.rollTrainingGain('dash', 100, () => 0.499), 0.4);
+  assert.strictEqual(E.rollTrainingGain('dash', 100, () => 0.50), 0.2);
+  assert.strictEqual(E.rollTrainingGain('dash', 100, () => 0.849), 0.2);
+  assert.strictEqual(E.rollTrainingGain('dash', 100, () => 0.85), 0.6);
+  assert.strictEqual(E.rollTrainingGain('dash', 100, () => 0.949), 0.6);
+  assert.strictEqual(E.rollTrainingGain('dash', 100, () => 0.95), 1.0);
 
-  // watch: 0..49.99->1, 50..84.99->2, 85..99.99->3
-  assert.strictEqual(E.rollTrainingGain('watch', 10, () => 0.499), 1);
-  assert.strictEqual(E.rollTrainingGain('watch', 110, () => 0.50), 2);
-  assert.strictEqual(E.rollTrainingGain('watch', 110, () => 0.849), 2);
-  assert.strictEqual(E.rollTrainingGain('watch', 110, () => 0.85), 3);
+  // watch: 0..49.99->0.2, 50..84.99->0.4, 85..99.99->0.6
+  assert.strictEqual(E.rollTrainingGain('watch', 10, () => 0.499), 0.2);
+  assert.strictEqual(E.rollTrainingGain('watch', 110, () => 0.50), 0.4);
+  assert.strictEqual(E.rollTrainingGain('watch', 110, () => 0.849), 0.4);
+  assert.strictEqual(E.rollTrainingGain('watch', 110, () => 0.85), 0.6);
 });
 
-// 7. Post-race stat gains: each 1..8, sum 15..35
-test('Post-race stat gains: each in [1,8] and sum in [15,35] over 5,000 trials', () => {
+// 7. Post-race stat gains: each 0.2..1.6, sum 3.0..7.0
+test('Post-race stat gains: each in [0.2,1.6] and sum in [3.0,7.0] over 5,000 trials', () => {
   const seenTotals = new Set();
   for (let i = 0; i < 5000; i++) {
     const { gains, total } = E.rollPostRaceGains();
-    assert.ok(total >= 15 && total <= 35, `Total ${total} out of [15,35]`);
+    assert.ok(total >= 3.0 && total <= 7.0, `Total ${total} out of [3.0,7.0]`);
     seenTotals.add(total);
     let sum = 0;
     for (const k of E.STAT_KEYS) {
-      assert.ok(gains[k] >= 1 && gains[k] <= 8, `${k}=${gains[k]} out of [1,8]`);
+      assert.ok(gains[k] >= 0.2 && gains[k] <= 1.6, `${k}=${gains[k]} out of [0.2,1.6]`);
       sum += gains[k];
     }
-    assert.strictEqual(sum, total);
+    assert.strictEqual(E.round1(sum), total);
   }
-  assert.strictEqual(seenTotals.size, 21, 'All totals 15..35 should be hit');
+  assert.strictEqual(seenTotals.size, 21, 'All 21 totals 3.0..7.0 (step 0.2) should be hit');
 });
 
 // 8. Physical=100 and RaceIQ=100 produce 0 delta; final time never below 195.0s
@@ -196,19 +196,19 @@ test('Injury locks trainings to watch only, skips race, and triggers Miracle Rev
   assert.strictEqual(s1.miracleTriggered, true);
   assert.strictEqual(st.injuryWeeks, 0);
   for (const k of E.STAT_KEYS) {
-    assert.strictEqual(st.stats[k], beforeMiracle[k] + 20);
+    assert.strictEqual(st.stats[k], E.round1(beforeMiracle[k] + 4));
   }
 });
 
-// 10. Idaten Awakening (+10 after normal post-race gains)
-test('Idaten Awakening applies +10 after normal post-race stat gains', () => {
+// 10. Idaten Awakening (+2 after normal post-race gains)
+test('Idaten Awakening applies +2 after normal post-race stat gains', () => {
   const st = E.createInitialState();
   st.stats = { speed: 40, speedEndurance: 40, stamina: 40, physical: 100, raceIQ: 100 };
   // Use deterministic RNG that always returns 0.005 (triggers idaten < 0.01)
   const res = E.simulateRace(st, () => 0.005);
   assert.strictEqual(res.idatenTriggered, true);
   for (const k of E.STAT_KEYS) {
-    assert.strictEqual(res.afterAllStats[k], res.afterNormalStats[k] + 10);
+    assert.strictEqual(res.afterAllStats[k], E.round1(res.afterNormalStats[k] + 2));
   }
 });
 
@@ -249,6 +249,66 @@ test('Time formatting handles centisecond rollover cleanly', () => {
   assert.strictEqual(E.formatTimeJapanese(195.0), '3分15秒00');
   assert.strictEqual(E.formatTimeJapanese(239.999), '4分00秒00');
   assert.strictEqual(E.formatTimeJapanese(245.05), '4分05秒05');
+});
+
+// 13. Hidden fractional accumulation carries over cleanly and displays integer gains only
+test('Fractional stat gains accumulate behind the scenes and display integer increments only', () => {
+  const st = E.createInitialState();
+  st.stats = { speed: 30, speedEndurance: 30, stamina: 30, physical: 30, raceIQ: 30 };
+
+  // Training 1: +0.4 -> internal 30.4, visible 30, displayGain 0
+  const o1 = E.performTraining(st, 'dash', () => 0.1);
+  assert.strictEqual(st.stats.speed, 30.4);
+  assert.strictEqual(E.getDisplayStat(st.stats.speed), 30);
+  assert.strictEqual(o1.displayGains.speed, 0);
+
+  // Move to non-race week (W3) and train again: +0.4 -> internal 30.8, visible 30, displayGain 0
+  st.week = 3;
+  const o2 = E.performTraining(st, 'dash', () => 0.1);
+  assert.strictEqual(st.stats.speed, 30.8);
+  assert.strictEqual(E.getDisplayStat(st.stats.speed), 30);
+  assert.strictEqual(o2.displayGains.speed, 0);
+
+  // Move to non-race week (M5 W1) and train again: +0.4 -> internal 31.2, visible 31, displayGain +1!
+  st.month = 5;
+  st.week = 1;
+  const o3 = E.performTraining(st, 'dash', () => 0.1);
+  assert.strictEqual(st.stats.speed, 31.2);
+  assert.strictEqual(E.getDisplayStat(st.stats.speed), 31);
+  assert.strictEqual(o3.displayGains.speed, 1);
+});
+
+// 14. Dynamic cap: physical & raceIQ uncapped; first of speed/SE/stamina to exceed 105 caps at 120, others at 105
+test('Dynamic caps: physical & raceIQ uncapped; first core stat over 105 gets 120 cap, others 105', () => {
+  const st = E.createInitialState();
+  st.stats = { speed: 105, speedEndurance: 105, stamina: 105, physical: 140, raceIQ: 160 };
+  st.breakthroughStat = null;
+
+  // Push speedEndurance over 105 first (e.g. +2 -> 107) while speed & stamina stay 105
+  let step = E.applyGainsToStats(st.stats, st.breakthroughStat, {
+    speedEndurance: 2,
+    physical: 20,
+    raceIQ: 30,
+  });
+  assert.strictEqual(step.nextBreakthrough, 'speedEndurance');
+  assert.strictEqual(step.nextStats.speedEndurance, 107);
+  assert.strictEqual(step.nextStats.physical, 160);
+  assert.strictEqual(step.nextStats.raceIQ, 190);
+
+  // Now try raising all 5 stats by +20: speedEndurance caps at 120, speed & stamina stay capped at 105, physical & raceIQ keep climbing
+  step = E.applyGainsToStats(step.nextStats, step.nextBreakthrough, {
+    speed: 20,
+    speedEndurance: 20,
+    stamina: 20,
+    physical: 20,
+    raceIQ: 20,
+  });
+  assert.strictEqual(step.nextBreakthrough, 'speedEndurance');
+  assert.strictEqual(step.nextStats.speed, 105);
+  assert.strictEqual(step.nextStats.speedEndurance, 120);
+  assert.strictEqual(step.nextStats.stamina, 105);
+  assert.strictEqual(step.nextStats.physical, 180);
+  assert.strictEqual(step.nextStats.raceIQ, 210);
 });
 
 console.log(`\nALL ${passed} TESTS PASSED!`);

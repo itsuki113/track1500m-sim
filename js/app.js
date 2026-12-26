@@ -167,22 +167,22 @@
       el.pbRankBadge.textContent = '--';
     }
 
-    // Stats List
+    // Stats List (display integer values only; caps are hidden; uniform 120 visual bar scale)
     let sum = 0;
+    const BAR_SCALE = 120;
     el.statsList.innerHTML = '';
     for (const key of E.STAT_KEYS) {
       const meta = E.STAT_META[key];
-      const val = state.stats[key];
-      const cap = E.STAT_CAPS[key];
+      const val = E.getDisplayStat(state.stats[key]);
       sum += val;
-      const pct = Math.min(100, (val / cap) * 100);
-      const mark100Pct = (100 / cap) * 100;
+      const pct = Math.min(100, (val / BAR_SCALE) * 100);
+      const mark100Pct = (100 / BAR_SCALE) * 100;
       const delta = lastStatDeltas[key] || 0;
 
       const row = document.createElement('div');
       row.className = 'stat-row';
 
-      const barClass = val >= cap ? 'is-max' : val >= 100 ? 'over-100' : '';
+      const barClass = val >= 100 ? 'over-100' : '';
       const valClass = val >= 100 ? 'over-100' : '';
 
       row.innerHTML = `
@@ -194,7 +194,6 @@
           <div class="stat-value-group">
             ${delta > 0 ? `<span class="stat-delta">+${delta}</span>` : ''}
             <span class="stat-val ${valClass}">${val}</span>
-            <span class="stat-cap">/ ${cap}</span>
           </div>
         </div>
         <div class="stat-bar-track">
@@ -229,14 +228,14 @@
       el.stadiumBanner.classList.add('is-injured');
       el.phasePill.textContent = `ケガ療養中（残り${state.injuryWeeks}週）`;
       el.weekHeadline.textContent = 'ケガ中：「レース観戦」のみ実施可能です';
-      el.weekSubtext.textContent = '回復時に30%の確率で「奇跡の大復活（全能力+20）」が発生します！';
+      el.weekSubtext.textContent = '回復時に30%の確率で「奇跡の大復活（全能力+4）」が発生します！';
     } else if (raceWeek) {
       el.stadiumBanner.classList.add('is-race-week');
       el.phasePill.textContent = finalWeek ? '最終決戦！' : '公式試合ウィーク';
       el.weekHeadline.textContent = finalWeek
         ? 'ついに3年目10月！集大成のラストレース！'
         : '今週は1500m公式戦です！';
-      el.weekSubtext.textContent = '試合後は全5ステータスが大きく成長（合計+15〜35）します！';
+      el.weekSubtext.textContent = '試合後は全5ステータスが大きく成長します！';
     } else {
       el.phasePill.textContent = 'トレーニング週';
       el.weekHeadline.textContent = '今週のトレーニングを選択してください';
@@ -262,8 +261,8 @@
       el.actionCardHint.textContent = injured ? 'ケガ中のため欠場となります' : 'トレーニング不可・自動で試合へ';
 
       el.raceTypeBadge.textContent = finalWeek
-        ? '最終決戦・1500m（3.75周）'
-        : '公式戦・1500m（3.75周）';
+        ? '最終決戦・1500m（3周と4分の3）'
+        : '公式戦・1500m（3周と4分の3）';
       el.raceTitlePreview.textContent = E.getRaceTitle(state.year, state.month, state.week);
 
       if (injured) {
@@ -272,7 +271,7 @@
         el.skipRaceInjuryBtn.classList.remove('hidden');
       } else {
         el.raceDescPreview.textContent =
-          '400mトラックを3.75周走破！レース中の接触（3〜5回）とレースIQの展開力が最終タイムを決めます。';
+          'トラック3周と4分の3を走破！レース中の接触（3〜5回）とレースIQの展開力が最終タイムを決めます。';
         el.startRaceBtn.classList.remove('hidden');
         el.skipRaceInjuryBtn.classList.add('hidden');
       }
@@ -282,7 +281,7 @@
       el.actionCardTitle.textContent = '🏃 トレーニング選択（1週間進行）';
       el.actionCardHint.textContent = injured
         ? 'ケガ中のため「レース観戦」のみ選択可能'
-        : '100未満は稀に+10の大成長！';
+        : '100未満は稀に+2の大成長！';
 
       el.trainingGrid.innerHTML = '';
       for (const t of E.TRAININGS) {
@@ -294,7 +293,7 @@
 
         const targetPills =
           t.id === 'watch'
-            ? '<span class="target-pill">全5ステータス（個別抽選 +1〜3）</span>'
+            ? '<span class="target-pill">全5ステータス（個別抽選）</span>'
             : t.targets
                 .map((k) => `<span class="target-pill">${E.STAT_META[k].name}</span>`)
                 .join('');
@@ -343,13 +342,13 @@
     clearEventBanner();
 
     const outcome = E.performTraining(state, trainingId);
-    lastStatDeltas = { ...outcome.actualGains };
+    lastStatDeltas = { ...outcome.displayGains };
 
     if (outcome.miracleTriggered) {
       for (const k of E.STAT_KEYS) {
-        lastStatDeltas[k] = (lastStatDeltas[k] || 0) + (outcome.miracleGains[k] || 0);
+        lastStatDeltas[k] = (lastStatDeltas[k] || 0) + (outcome.displayMiracleGains[k] || 0);
       }
-      showEventBanner('miracle', '✨ 奇跡の大復活が発生！ケガから復帰し、全ステータスが +20 されました！');
+      showEventBanner('miracle', '✨ 奇跡の大復活が発生！ケガから復帰し、全ステータスが +4 されました！');
     } else if (outcome.recovered) {
       showEventBanner('recovery', '💚 ケガから完全復帰しました！通常メニューと試合に戻れます。');
     } else if (outcome.injuryTriggered) {
@@ -369,8 +368,8 @@
     lastStatDeltas = {};
 
     if (outcome.miracleTriggered) {
-      lastStatDeltas = { ...outcome.miracleGains };
-      showEventBanner('miracle', '✨ 奇跡の大復活が発生！ケガから復帰し、全ステータスが +20 されました！');
+      lastStatDeltas = { ...outcome.displayMiracleGains };
+      showEventBanner('miracle', '✨ 奇跡の大復活が発生！ケガから復帰し、全ステータスが +4 されました！');
     } else if (outcome.recovered && !outcome.isFinalRace) {
       showEventBanner('recovery', '💚 ケガから完全復帰しました！');
     }
@@ -395,7 +394,7 @@
     el.raceResultStage.classList.add('hidden');
     el.skipAnimBtn.classList.remove('hidden');
     el.raceContactFeed.innerHTML =
-      '<span class="ticker-placeholder">号砲一閃！各選手1500m（3.75周）のスタートを切りました！</span>';
+      '<span class="ticker-placeholder">号砲一閃！各選手1500m（トラック3周と4分の3）のスタートを切りました！</span>';
 
     el.hudElapsed.textContent = '0分00秒00';
     el.hudRemaining.textContent = '1500m';
@@ -448,31 +447,31 @@
       res.wasTimeCapped ? ' ※タイム下限（3分15秒00）適用' : ''
     }`;
 
-    // Stat gains
+    // Stat gains (integer increments only; caps hidden)
     el.resStatGainsList.innerHTML = '';
     for (const key of E.STAT_KEYS) {
       const meta = E.STAT_META[key];
-      const before = res.beforeStats[key];
-      const after = res.afterNormalStats[key];
-      const rolled = res.rolledRaceGains[key];
-      const actual = res.actualRaceGains[key];
+      const before = E.getDisplayStat(res.beforeStats[key]);
+      const after = E.getDisplayStat(res.afterNormalStats[key]);
+      const gainInt = res.displayRaceGains[key];
+      const gainBadge = gainInt > 0 ? ` (+${gainInt})` : '';
       const row = document.createElement('div');
       row.className = 'res-gain-row';
       row.innerHTML = `
         <span>${meta.name}</span>
         <span>
           <span class="mono">${before} → ${after}</span>
-          <span class="res-gain-val"> (+${actual}${actual < rolled ? ' MAX' : ''})</span>
+          ${gainBadge ? `<span class="res-gain-val">${gainBadge}</span>` : ''}
         </span>
       `;
       el.resStatGainsList.appendChild(row);
     }
-    el.resGainTotal.textContent = `+${res.rolledRaceGainTotal}`;
+    el.resGainTotal.textContent = `+${res.displayRaceGainTotal}`;
 
     // Idaten Awakening (shown only when actually triggered)
     if (res.idatenTriggered) {
       el.resIdatenBox.className = 'res-idaten-box triggered';
-      el.resIdatenText.textContent = '⚡ 発生！！全ステータス さらに +10！';
+      el.resIdatenText.textContent = '⚡ 発生！！全ステータス さらに +2！';
     } else {
       el.resIdatenBox.className = 'res-idaten-box hidden';
       el.resIdatenText.textContent = '';
@@ -488,10 +487,11 @@
     const res = pendingRaceResult;
     pendingRaceResult = null;
 
-    // Record stat delta indicators for main panel
+    // Record integer stat delta indicators for main panel
     lastStatDeltas = {};
     for (const key of E.STAT_KEYS) {
-      lastStatDeltas[key] = res.afterAllStats[key] - res.beforeStats[key];
+      lastStatDeltas[key] =
+        E.getDisplayStat(res.afterAllStats[key]) - E.getDisplayStat(res.beforeStats[key]);
     }
 
     E.applyRaceResult(state, res);
@@ -526,7 +526,7 @@
       const meta = E.STAT_META[key];
       const div = document.createElement('div');
       div.className = 'final-stat-chip';
-      div.innerHTML = `<span>${meta.name}</span><strong>${state.stats[key]}</strong>`;
+      div.innerHTML = `<span>${meta.name}</span><strong>${E.formatStat(state.stats[key])}</strong>`;
       el.finalStatsRow.appendChild(div);
     }
 

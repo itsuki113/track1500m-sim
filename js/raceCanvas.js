@@ -481,7 +481,7 @@
 
       const playerDist = this.getPlayerDistance(progress);
       const remaining = Math.max(0, Math.round(RACE_DISTANCE - playerDist));
-      let lapLabel = '1周目（3.75周）';
+      let lapLabel = '1周目（3周と4分の3）';
       if (remaining === 0) lapLabel = '🏁 GOAL!!';
       else if (remaining <= 100) lapLabel = '🔥 ラスト100m！';
       else if (remaining <= 400) lapLabel = '🔔 ファイナルラップ（残り1周）';

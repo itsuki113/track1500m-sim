@@ -12,6 +12,9 @@
   'use strict';
 
   const STAT_KEYS = ['speed', 'speedEndurance', 'stamina', 'physical', 'raceIQ'];
+  const CORE_STAT_KEYS = ['speed', 'speedEndurance', 'stamina'];
+  const CORE_BASE_CAP = 105;
+  const CORE_BREAKTHROUGH_CAP = 120;
 
   const STAT_META = {
     speed: {
@@ -19,44 +22,31 @@
       name: 'スピード',
       short: 'SPD',
       desc: '100mの最大速度に影響',
-      cap: 105,
     },
     speedEndurance: {
       key: 'speedEndurance',
       name: 'スピード持久力',
       short: 'SPE',
       desc: '400mの維持能力に影響',
-      cap: 105,
     },
     stamina: {
       key: 'stamina',
       name: 'スタミナ',
       short: 'STA',
       desc: '1000mへの持続力に影響',
-      cap: 120,
     },
     physical: {
       key: 'physical',
       name: 'フィジカル',
       short: 'PHY',
       desc: '接触時(3〜5回)の加減速判定',
-      cap: 125,
     },
     raceIQ: {
       key: 'raceIQ',
       name: 'レースIQ',
       short: 'IQ',
       desc: '試合での実力発揮・展開力',
-      cap: 125,
     },
-  };
-
-  const STAT_CAPS = {
-    speed: 105,
-    speedEndurance: 105,
-    stamina: 120,
-    physical: 125,
-    raceIQ: 125,
   };
 
   const MIN_1500M_TIME = 195.0; // 3分15秒00
@@ -122,9 +112,67 @@
     return Math.floor(r * (max - min + 1)) + min;
   }
 
-  function clampStat(key, value) {
-    const cap = STAT_CAPS[key] || 125;
-    return Math.max(0, Math.min(cap, Math.round(value)));
+  function round1(value) {
+    return Math.round(value * 10) / 10;
+  }
+
+  function getDisplayStat(value) {
+    return Math.floor(round1(value));
+  }
+
+  function formatStat(value) {
+    return String(getDisplayStat(value));
+  }
+
+  function getStatCap(key, breakthroughStat) {
+    if (!CORE_STAT_KEYS.includes(key)) {
+      return Infinity; // physical & raceIQ are uncapped
+    }
+    if (breakthroughStat === null || breakthroughStat === key) {
+      return CORE_BREAKTHROUGH_CAP;
+    }
+    return CORE_BASE_CAP;
+  }
+
+  /**
+   * Apply gains while enforcing dynamic caps:
+   * - physical & raceIQ: uncapped
+   * - speed / speedEndurance / stamina: the first stat whose integer value exceeds 105
+   *   gets cap 120; the other two remain capped at 105.
+   */
+  function applyGainsToStats(currentStats, currentBreakthrough, gainMap) {
+    const candidates = {};
+    for (const k of STAT_KEYS) {
+      candidates[k] = round1(currentStats[k] + (gainMap[k] || 0));
+    }
+
+    let nextBreakthrough = currentBreakthrough;
+    if (nextBreakthrough === null) {
+      let winner = null;
+      let bestVal = -Infinity;
+      for (const k of CORE_STAT_KEYS) {
+        if (getDisplayStat(candidates[k]) > CORE_BASE_CAP && candidates[k] > bestVal) {
+          bestVal = candidates[k];
+          winner = k;
+        }
+      }
+      if (winner !== null) {
+        nextBreakthrough = winner;
+      }
+    }
+
+    const nextStats = {};
+    const actualGains = {};
+    const displayGains = {};
+    for (const k of STAT_KEYS) {
+      const cap = getStatCap(k, nextBreakthrough);
+      const val = Math.max(0, Math.min(cap, candidates[k]));
+      nextStats[k] = val;
+      actualGains[k] = round1(val - currentStats[k]);
+      displayGains[k] = Math.max(0, getDisplayStat(val) - getDisplayStat(currentStats[k]));
+    }
+
+    return { nextStats, nextBreakthrough, actualGains, displayGains };
   }
 
   /**
@@ -155,12 +203,16 @@
   }
 
   /**
-   * Calculate 100m, 400m, 1000m, and base 1500m times from current stats.
+   * Calculate 100m, 400m, 1000m, and base 1500m times from current visible (integer) stats.
    */
   function calculatePredictedTimes(stats) {
-    const time100 = (220 - stats.speed) / 10;
+    const speed = getDisplayStat(stats.speed);
+    const speedEndurance = getDisplayStat(stats.speedEndurance);
+    const stamina = getDisplayStat(stats.stamina);
 
-    const temp = time100 - stats.speedEndurance / 10;
+    const time100 = (220 - speed) / 10;
+
+    const temp = time100 - speedEndurance / 10;
     const base = time100 * 0.6;
     let time400;
     if (temp >= base) {
@@ -169,7 +221,7 @@
       time400 = base * 2 * 4 - (base - temp) / 2;
     }
 
-    const staminaMod = (180 - stats.stamina) / 10;
+    const staminaMod = (180 - stamina) / 10;
     const time1000 = time400 * 2.5 + staminaMod;
 
     const rawBase1500 = time1000 * 1.5;
@@ -299,56 +351,61 @@
   }
 
   /**
-   * Roll stat gain for a single stat during training.
-   * - watch: 50% +1, 35% +2, 15% +3
-   * - normal (<100): 50% +2, 29% +1, 15% +3, 3% +4, 2% +5, 1% +10
-   * - normal (>=100): 50% +2, 35% +1, 10% +3, 5% +5
+   * Roll stat gain for a single stat during training (all gains scaled to 1/5, same probabilities).
+   * - watch: 50% +0.2, 35% +0.4, 15% +0.6
+   * - normal (<100): 50% +0.4, 29% +0.2, 15% +0.6, 3% +0.8, 2% +1.0, 1% +2.0
+   * - normal (>=100): 50% +0.4, 35% +0.2, 10% +0.6, 5% +1.0
    */
   function rollTrainingGain(trainingId, currentStatValue, rng) {
     const r = (rng ? rng() : Math.random()) * 100;
+    let baseGain;
     if (trainingId === 'watch') {
-      if (r < 50) return 1;
-      if (r < 85) return 2;
-      return 3;
-    }
-    if (currentStatValue < 100) {
-      if (r < 50) return 2;
-      if (r < 79) return 1;
-      if (r < 94) return 3;
-      if (r < 97) return 4;
-      if (r < 99) return 5;
-      return 10;
+      if (r < 50) baseGain = 1;
+      else if (r < 85) baseGain = 2;
+      else baseGain = 3;
+    } else if (currentStatValue < 100) {
+      if (r < 50) baseGain = 2;
+      else if (r < 79) baseGain = 1;
+      else if (r < 94) baseGain = 3;
+      else if (r < 97) baseGain = 4;
+      else if (r < 99) baseGain = 5;
+      else baseGain = 10;
     } else {
-      if (r < 50) return 2;
-      if (r < 85) return 1;
-      if (r < 95) return 3;
-      return 5;
+      if (r < 50) baseGain = 2;
+      else if (r < 85) baseGain = 1;
+      else if (r < 95) baseGain = 3;
+      else baseGain = 5;
     }
+    return round1(baseGain / 5);
   }
 
   /**
-   * Post-race stat gains:
-   * - All 5 stats gain at least 1 and at most 8
-   * - Total gain across all 5 stats is uniform integer in [15, 35]
+   * Post-race stat gains (scaled to 1/5, same probabilities):
+   * - All 5 stats gain between 0.2 and 1.6 (steps of 0.2)
+   * - Total gain across all 5 stats is uniform in [3.0, 7.0] (steps of 0.2)
    */
   function rollPostRaceGains(rng) {
     const rFn = rng || Math.random;
-    const targetTotal = randInt(15, 35, rFn);
-    const gains = {
+    const targetUnits = randInt(15, 35, rFn);
+    const units = {
       speed: 1,
       speedEndurance: 1,
       stamina: 1,
       physical: 1,
       raceIQ: 1,
     };
-    let remaining = targetTotal - 5;
+    let remaining = targetUnits - 5;
     while (remaining > 0) {
-      const eligible = STAT_KEYS.filter((k) => gains[k] < 8);
+      const eligible = STAT_KEYS.filter((k) => units[k] < 8);
       const pick = eligible[Math.floor(rFn() * eligible.length)];
-      gains[pick] += 1;
+      units[pick] += 1;
       remaining -= 1;
     }
-    return { gains, total: targetTotal };
+    const gains = {};
+    for (const k of STAT_KEYS) {
+      gains[k] = round1(units[k] / 5);
+    }
+    return { gains, total: round1(targetUnits / 5) };
   }
 
   /**
@@ -377,7 +434,7 @@
 
       let delta = 0;
       let type = 'neutral';
-      const phys = stats.physical;
+      const phys = getDisplayStat(stats.physical);
 
       if (phys < 100) {
         const prob = (100 - phys) / 100;
@@ -405,7 +462,7 @@
     // 2. Race IQ check (once per race)
     let iqDelta = 0;
     let iqType = 'neutral';
-    const iq = stats.raceIQ;
+    const iq = getDisplayStat(stats.raceIQ);
     if (iq < 100) {
       const prob = (100 - iq) / 100;
       if (rFn() < prob) {
@@ -428,29 +485,33 @@
     const isPersonalBest = prevBest === null || finalTime < prevBest;
     const pbImprovement = prevBest !== null && finalTime < prevBest ? prevBest - finalTime : 0;
 
-    // 4. Post-race stat gains (each 1..8, total 15..35)
+    // 4. Post-race stat gains (each 0.2..1.6, total 3.0..7.0)
     const { gains: raceGains, total: raceGainTotal } = rollPostRaceGains(rFn);
 
-    // 5. Idaten Awakening (1% chance, applied AFTER normal post-race gains)
+    // 5. Idaten Awakening (1% chance, applied AFTER normal post-race gains: +2 all stats)
     const idatenTriggered = rFn() < 0.01;
 
-    // Calculate before / after stats
+    // Calculate before / after stats using dynamic cap rules
     const beforeStats = { ...stats };
-    const afterNormalStats = {};
-    const actualRaceGains = {};
-    for (const key of STAT_KEYS) {
-      const nextVal = clampStat(key, beforeStats[key] + raceGains[key]);
-      afterNormalStats[key] = nextVal;
-      actualRaceGains[key] = nextVal - beforeStats[key];
-    }
+    const normalStep = applyGainsToStats(beforeStats, state.breakthroughStat || null, raceGains);
+    const afterNormalStats = normalStep.nextStats;
+    const actualRaceGains = normalStep.actualGains;
+    const displayRaceGains = normalStep.displayGains;
+    const displayRaceGainTotal = STAT_KEYS.reduce((s, k) => s + displayRaceGains[k], 0);
 
-    const afterAllStats = { ...afterNormalStats };
+    let afterAllStats = { ...afterNormalStats };
+    let nextBreakthroughStat = normalStep.nextBreakthrough;
     const actualIdatenGains = {};
+    const displayIdatenGains = {};
     if (idatenTriggered) {
+      const idatenMap = {};
+      for (const key of STAT_KEYS) idatenMap[key] = 2;
+      const idatenStep = applyGainsToStats(afterNormalStats, nextBreakthroughStat, idatenMap);
+      afterAllStats = idatenStep.nextStats;
+      nextBreakthroughStat = idatenStep.nextBreakthrough;
       for (const key of STAT_KEYS) {
-        const nextVal = clampStat(key, afterNormalStats[key] + 10);
-        afterAllStats[key] = nextVal;
-        actualIdatenGains[key] = nextVal - afterNormalStats[key];
+        actualIdatenGains[key] = idatenStep.actualGains[key];
+        displayIdatenGains[key] = idatenStep.displayGains[key];
       }
     }
 
@@ -501,11 +562,15 @@
       rolledRaceGains: raceGains,
       rolledRaceGainTotal: raceGainTotal,
       actualRaceGains,
+      displayRaceGains,
+      displayRaceGainTotal,
       idatenTriggered,
       actualIdatenGains,
+      displayIdatenGains,
       beforeStats,
       afterNormalStats,
       afterAllStats,
+      nextBreakthroughStat,
     };
   }
 
@@ -520,6 +585,7 @@
       month: 4,
       week: 1,
       stats,
+      breakthroughStat: null,
       injuryWeeks: 0,
       personalBest: null,
       personalBestDate: null,
@@ -589,35 +655,37 @@
 
     const wasInjured = state.injuryWeeks > 0;
     const rolledGains = {};
-    const actualGains = {};
 
     for (const key of training.targets) {
-      const gain = rollTrainingGain(trainingId, state.stats[key], rFn);
-      rolledGains[key] = gain;
-      const before = state.stats[key];
-      const after = clampStat(key, before + gain);
-      state.stats[key] = after;
-      actualGains[key] = after - before;
+      rolledGains[key] = rollTrainingGain(trainingId, getDisplayStat(state.stats[key]), rFn);
+    }
+
+    const step = applyGainsToStats(state.stats, state.breakthroughStat || null, rolledGains);
+    state.stats = step.nextStats;
+    state.breakthroughStat = step.nextBreakthrough;
+    const actualGains = {};
+    const displayGains = {};
+    for (const key of training.targets) {
+      actualGains[key] = step.actualGains[key];
+      displayGains[key] = step.displayGains[key];
     }
 
     state.totalTrainings += 1;
 
-    const gainParts = training.targets.map((k) => {
-      const capReached = state.stats[k] >= STAT_CAPS[k];
-      return `${STAT_META[k].name} +${actualGains[k]}${capReached ? '(MAX)' : ''}`;
-    });
-    addLog(
-      state,
-      'training',
-      `${training.icon} ${training.name}を実施`,
-      gainParts.join(' / ')
-    );
+    const gainParts = training.targets
+      .filter((k) => displayGains[k] > 0)
+      .map((k) => `${STAT_META[k].name} +${displayGains[k]}`);
+    const logDetail =
+      gainParts.length > 0 ? gainParts.join(' / ') : '着実にトレーニングを積んだ';
+
+    addLog(state, 'training', `${training.icon} ${training.name}を実施`, logDetail);
 
     let injuryTriggered = false;
     let newInjuryDuration = 0;
     let recovered = false;
     let miracleTriggered = false;
     const miracleGains = {};
+    const displayMiracleGains = {};
 
     if (!wasInjured) {
       // 0.1% chance of injury when selecting training
@@ -641,16 +709,19 @@
         if (rFn() < 0.3) {
           miracleTriggered = true;
           state.miracleCount += 1;
+          const miracleMap = {};
+          for (const key of STAT_KEYS) miracleMap[key] = 4;
+          const mStep = applyGainsToStats(state.stats, state.breakthroughStat || null, miracleMap);
+          state.stats = mStep.nextStats;
+          state.breakthroughStat = mStep.nextBreakthrough;
           for (const key of STAT_KEYS) {
-            const before = state.stats[key];
-            const after = clampStat(key, before + 20);
-            state.stats[key] = after;
-            miracleGains[key] = after - before;
+            miracleGains[key] = mStep.actualGains[key];
+            displayMiracleGains[key] = mStep.displayGains[key];
           }
           addLog(
             state,
             'miracle',
-            '✨ 奇跡の大復活！全ステータス +20！',
+            '✨ 奇跡の大復活！全ステータス +4！',
             'ケガを乗り越えた驚異の回復力で大幅パワーアップ！'
           );
         } else {
@@ -670,11 +741,13 @@
       training,
       rolledGains,
       actualGains,
+      displayGains,
       injuryTriggered,
       newInjuryDuration,
       recovered,
       miracleTriggered,
       miracleGains,
+      displayMiracleGains,
     };
   }
 
@@ -708,6 +781,7 @@
     let recovered = false;
     let miracleTriggered = false;
     const miracleGains = {};
+    const displayMiracleGains = {};
 
     state.injuryWeeks -= 1;
     if (state.injuryWeeks === 0) {
@@ -715,16 +789,19 @@
       if (!finalWeek && rFn() < 0.3) {
         miracleTriggered = true;
         state.miracleCount += 1;
+        const miracleMap = {};
+        for (const key of STAT_KEYS) miracleMap[key] = 4;
+        const mStep = applyGainsToStats(state.stats, state.breakthroughStat || null, miracleMap);
+        state.stats = mStep.nextStats;
+        state.breakthroughStat = mStep.nextBreakthrough;
         for (const key of STAT_KEYS) {
-          const before = state.stats[key];
-          const after = clampStat(key, before + 20);
-          state.stats[key] = after;
-          miracleGains[key] = after - before;
+          miracleGains[key] = mStep.actualGains[key];
+          displayMiracleGains[key] = mStep.displayGains[key];
         }
         addLog(
           state,
           'miracle',
-          '✨ 奇跡の大復活！全ステータス +20！',
+          '✨ 奇跡の大復活！全ステータス +4！',
           'ケガを乗り越えた驚異の回復力で大幅パワーアップ！'
         );
       } else if (!finalWeek) {
@@ -749,6 +826,7 @@
       recovered,
       miracleTriggered,
       miracleGains,
+      displayMiracleGains,
     };
   }
 
@@ -760,8 +838,9 @@
       throw new Error('Game is already over.');
     }
 
-    // Apply post-race stats (normal + optional Idaten)
+    // Apply post-race stats (normal + optional Idaten) and dynamic breakthrough lock
     state.stats = { ...raceResult.afterAllStats };
+    state.breakthroughStat = raceResult.nextBreakthroughStat;
 
     if (raceResult.isPersonalBest) {
       state.personalBest = raceResult.finalTime;
@@ -782,7 +861,7 @@
       state,
       raceResult.isPersonalBest ? 'pb' : 'race',
       `🏁 ${raceResult.title}：${formatTimeJapanese(raceResult.finalTime)}（${raceResult.placement}位）${pbTag}`,
-      `接触合計 ${formatDeltaSeconds(raceResult.contactTotalDelta)} / レースIQ ${formatDeltaSeconds(raceResult.iqDelta)} / 成長合計 +${raceResult.rolledRaceGainTotal}`
+      `接触合計 ${formatDeltaSeconds(raceResult.contactTotalDelta)} / レースIQ ${formatDeltaSeconds(raceResult.iqDelta)} / 成長合計 +${raceResult.displayRaceGainTotal}`
     );
 
     if (raceResult.idatenTriggered) {
@@ -790,7 +869,7 @@
       addLog(
         state,
         'idaten',
-        '⚡ 韋駄天覚醒！全ステータス さらに +10！',
+        '⚡ 韋駄天覚醒！全ステータス さらに +2！',
         '極限のレースで眠れる才能が一気に開花した！'
       );
     }
@@ -878,11 +957,18 @@
 
   return {
     STAT_KEYS,
+    CORE_STAT_KEYS,
+    CORE_BASE_CAP,
+    CORE_BREAKTHROUGH_CAP,
     STAT_META,
-    STAT_CAPS,
     MIN_1500M_TIME,
     TRAININGS,
     TOTAL_CAREER_WEEKS,
+    round1,
+    getDisplayStat,
+    formatStat,
+    getStatCap,
+    applyGainsToStats,
     generateInitialStats,
     calculatePredictedTimes,
     formatTimeJapanese,
