@@ -67,12 +67,6 @@
     resFinalTime: document.getElementById('resFinalTime'),
     resPbBadge: document.getElementById('resPbBadge'),
     resSubInfo: document.getElementById('resSubInfo'),
-    resBaseTime: document.getElementById('resBaseTime'),
-    resContactCount: document.getElementById('resContactCount'),
-    resContactTotal: document.getElementById('resContactTotal'),
-    resContactDetails: document.getElementById('resContactDetails'),
-    resIqDelta: document.getElementById('resIqDelta'),
-    resIqDesc: document.getElementById('resIqDesc'),
     resStatGainsList: document.getElementById('resStatGainsList'),
     resGainTotal: document.getElementById('resGainTotal'),
     resIdatenBox: document.getElementById('resIdatenBox'),
@@ -87,6 +81,7 @@
     finalRankComment: document.getElementById('finalRankComment'),
     finRacesRun: document.getElementById('finRacesRun'),
     finTrainings: document.getElementById('finTrainings'),
+    finIdatenMetric: document.getElementById('finIdatenMetric'),
     finIdaten: document.getElementById('finIdaten'),
     finInjuryMiracle: document.getElementById('finInjuryMiracle'),
     finalStatsRow: document.getElementById('finalStatsRow'),
@@ -241,7 +236,7 @@
       el.weekHeadline.textContent = finalWeek
         ? 'ついに3年目10月！集大成のラストレース！'
         : '今週は1500m公式戦です！';
-      el.weekSubtext.textContent = '試合後は全5ステータスが大きく成長（合計+15〜35）し、1%で韋駄天覚醒のチャンス！';
+      el.weekSubtext.textContent = '試合後は全5ステータスが大きく成長（合計+15〜35）します！';
     } else {
       el.phasePill.textContent = 'トレーニング週';
       el.weekHeadline.textContent = '今週のトレーニングを選択してください';
@@ -453,47 +448,6 @@
       res.wasTimeCapped ? ' ※タイム下限（3分15秒00）適用' : ''
     }`;
 
-    // Breakdown
-    el.resBaseTime.textContent = E.formatTimeJapanese(res.predicted.base1500);
-    el.resContactCount.textContent = String(res.contacts.length);
-    el.resContactTotal.textContent = E.formatDeltaSeconds(res.contactTotalDelta);
-    el.resContactTotal.className =
-      'mono ' +
-      (res.contactTotalDelta < 0
-        ? 'delta-good'
-        : res.contactTotalDelta > 0
-        ? 'delta-bad'
-        : 'delta-neutral');
-
-    el.resContactDetails.innerHTML = '';
-    for (const c of res.contacts) {
-      const chip = document.createElement('span');
-      chip.className = `contact-chip ${c.type}`;
-      const label =
-        c.type === 'boost'
-          ? `接触${c.index}：加速 ${c.delta}秒`
-          : c.type === 'slow'
-          ? `接触${c.index}：減速 +${c.delta}秒`
-          : `接触${c.index}：±0秒`;
-      chip.textContent = label;
-      el.resContactDetails.appendChild(chip);
-    }
-
-    // Race IQ result
-    el.resIqDelta.textContent = E.formatDeltaSeconds(res.iqDelta);
-    el.resIqDelta.className =
-      'mono ' +
-      (res.iqDelta < 0 ? 'delta-good' : res.iqDelta > 0 ? 'delta-bad' : 'delta-neutral');
-    if (res.iqType === 'good') {
-      el.resIqDesc.textContent = `🧠 抜群のレース運び！完璧なペース配分とスパートで ${Math.abs(
-        res.iqDelta
-      )}秒 の大幅短縮に成功！`;
-    } else if (res.iqType === 'bad') {
-      el.resIqDesc.textContent = `💦 レース展開で後手を踏み、実力を出し切れず +${res.iqDelta}秒 のロス…`;
-    } else {
-      el.resIqDesc.textContent = '📊 落ち着いた展開で実力通りのペースを刻みました（変動なし）。';
-    }
-
     // Stat gains
     el.resStatGainsList.innerHTML = '';
     for (const key of E.STAT_KEYS) {
@@ -515,13 +469,13 @@
     }
     el.resGainTotal.textContent = `+${res.rolledRaceGainTotal}`;
 
-    // Idaten Awakening
+    // Idaten Awakening (shown only when actually triggered)
     if (res.idatenTriggered) {
       el.resIdatenBox.className = 'res-idaten-box triggered';
       el.resIdatenText.textContent = '⚡ 発生！！全ステータス さらに +10！';
     } else {
-      el.resIdatenBox.className = 'res-idaten-box none';
-      el.resIdatenText.textContent = 'なし（発生率1%）';
+      el.resIdatenBox.className = 'res-idaten-box hidden';
+      el.resIdatenText.textContent = '';
     }
 
     el.closeRaceResultBtn.textContent = res.isFinalRace
@@ -559,7 +513,12 @@
 
     el.finRacesRun.textContent = `${state.raceHistory.length}戦`;
     el.finTrainings.textContent = `${state.totalTrainings}回`;
-    el.finIdaten.textContent = `${state.idatenCount}回`;
+    if (state.idatenCount > 0) {
+      el.finIdatenMetric.classList.remove('hidden');
+      el.finIdaten.textContent = `${state.idatenCount}回`;
+    } else {
+      el.finIdatenMetric.classList.add('hidden');
+    }
     el.finInjuryMiracle.textContent = `${state.injuryCount}回 / ${state.miracleCount}回`;
 
     el.finalStatsRow.innerHTML = '';

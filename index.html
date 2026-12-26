@@ -208,26 +208,7 @@
         </div>
 
         <div class="result-columns">
-          <!-- Left: Time Breakdown (Base + Contacts + Race IQ) -->
-          <div class="result-box">
-            <h3 class="result-box-title">⏱️ タイム内訳 & レースIQ補正</h3>
-            <div class="breakdown-row">
-              <span>基礎1500mタイム（1000m×1.5）</span>
-              <strong id="resBaseTime" class="mono">--</strong>
-            </div>
-            <div class="breakdown-row">
-              <span>接触イベント合計（<span id="resContactCount">0</span>回）</span>
-              <strong id="resContactTotal" class="mono">--</strong>
-            </div>
-            <div id="resContactDetails" class="contact-chips"></div>
-            <div class="breakdown-row iq-row">
-              <span>レースIQによる補正結果</span>
-              <strong id="resIqDelta" class="mono">--</strong>
-            </div>
-            <p id="resIqDesc" class="iq-desc-text"></p>
-          </div>
-
-          <!-- Right: Stat Growth + Idaten Awakening -->
+          <!-- Stat Growth + Idaten Awakening (shown only when triggered) -->
           <div class="result-box">
             <h3 class="result-box-title">📈 試合後のステータス成長</h3>
             <div id="resStatGainsList" class="res-stat-gains-list"></div>
@@ -236,9 +217,9 @@
               <strong id="resGainTotal">+0</strong>
             </div>
 
-            <div id="resIdatenBox" class="res-idaten-box none">
+            <div id="resIdatenBox" class="res-idaten-box hidden">
               <span class="idaten-badge-label">韋駄天覚醒</span>
-              <span id="resIdatenText">なし</span>
+              <span id="resIdatenText"></span>
             </div>
           </div>
         </div>
@@ -281,7 +262,7 @@
           <span>練習回数</span>
           <strong id="finTrainings">0回</strong>
         </div>
-        <div class="final-metric">
+        <div id="finIdatenMetric" class="final-metric hidden">
           <span>韋駄天覚醒</span>
           <strong id="finIdaten">0回</strong>
         </div>
