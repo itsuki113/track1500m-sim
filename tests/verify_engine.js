@@ -144,21 +144,21 @@ test('Training gain exact probability boundaries (1/5 scale)', () => {
   assert.strictEqual(E.rollTrainingGain('watch', 110, () => 0.85), 0.6);
 });
 
-// 7. Post-race stat gains: each 0.2..1.6, sum 3.0..7.0
-test('Post-race stat gains: each in [0.2,1.6] and sum in [3.0,7.0] over 5,000 trials', () => {
+// 7. Post-race stat gains: each 0.5..5.0, sum 7.5..15.0
+test('Post-race stat gains: each in [0.5,5.0] and sum in [7.5,15.0] over 5,000 trials', () => {
   const seenTotals = new Set();
   for (let i = 0; i < 5000; i++) {
     const { gains, total } = E.rollPostRaceGains();
-    assert.ok(total >= 3.0 && total <= 7.0, `Total ${total} out of [3.0,7.0]`);
+    assert.ok(total >= 7.5 && total <= 15.0, `Total ${total} out of [7.5,15.0]`);
     seenTotals.add(total);
     let sum = 0;
     for (const k of E.STAT_KEYS) {
-      assert.ok(gains[k] >= 0.2 && gains[k] <= 1.6, `${k}=${gains[k]} out of [0.2,1.6]`);
+      assert.ok(gains[k] >= 0.5 && gains[k] <= 5.0, `${k}=${gains[k]} out of [0.5,5.0]`);
       sum += gains[k];
     }
     assert.strictEqual(E.round1(sum), total);
   }
-  assert.strictEqual(seenTotals.size, 21, 'All 21 totals 3.0..7.0 (step 0.2) should be hit');
+  assert.strictEqual(seenTotals.size, 16, 'All 16 totals 7.5..15.0 (step 0.5) should be hit');
 });
 
 // 8. Physical=100 and RaceIQ=100 produce 0 delta; final time never below 195.0s
@@ -196,19 +196,19 @@ test('Injury locks trainings to watch only, skips race, and triggers Miracle Rev
   assert.strictEqual(s1.miracleTriggered, true);
   assert.strictEqual(st.injuryWeeks, 0);
   for (const k of E.STAT_KEYS) {
-    assert.strictEqual(st.stats[k], E.round1(beforeMiracle[k] + 4));
+    assert.strictEqual(st.stats[k], E.round1(beforeMiracle[k] + 7));
   }
 });
 
-// 10. Idaten Awakening (+2 after normal post-race gains)
-test('Idaten Awakening applies +2 after normal post-race stat gains', () => {
+// 10. Idaten Awakening (+5 after normal post-race gains)
+test('Idaten Awakening applies +5 after normal post-race stat gains', () => {
   const st = E.createInitialState();
   st.stats = { speed: 40, speedEndurance: 40, stamina: 40, physical: 100, raceIQ: 100 };
   // Use deterministic RNG that always returns 0.005 (triggers idaten < 0.01)
   const res = E.simulateRace(st, () => 0.005);
   assert.strictEqual(res.idatenTriggered, true);
   for (const k of E.STAT_KEYS) {
-    assert.strictEqual(res.afterAllStats[k], E.round1(res.afterNormalStats[k] + 2));
+    assert.strictEqual(res.afterAllStats[k], E.round1(res.afterNormalStats[k] + 5));
   }
 });
 

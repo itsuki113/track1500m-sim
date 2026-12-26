@@ -380,13 +380,13 @@
   }
 
   /**
-   * Post-race stat gains (scaled to 1/5, same probabilities):
-   * - All 5 stats gain between 0.2 and 1.6 (steps of 0.2)
-   * - Total gain across all 5 stats is uniform in [3.0, 7.0] (steps of 0.2)
+   * Post-race stat gains:
+   * - All 5 stats gain between 0.5 and 5.0 (steps of 0.5)
+   * - Total gain across all 5 stats is uniform in [7.5, 15.0] (steps of 0.5)
    */
   function rollPostRaceGains(rng) {
     const rFn = rng || Math.random;
-    const targetUnits = randInt(15, 35, rFn);
+    const targetUnits = randInt(15, 30, rFn); // 1 unit = 0.5 -> total 7.5..15.0
     const units = {
       speed: 1,
       speedEndurance: 1,
@@ -396,16 +396,16 @@
     };
     let remaining = targetUnits - 5;
     while (remaining > 0) {
-      const eligible = STAT_KEYS.filter((k) => units[k] < 8);
+      const eligible = STAT_KEYS.filter((k) => units[k] < 10); // max 10 units = 5.0
       const pick = eligible[Math.floor(rFn() * eligible.length)];
       units[pick] += 1;
       remaining -= 1;
     }
     const gains = {};
     for (const k of STAT_KEYS) {
-      gains[k] = round1(units[k] / 5);
+      gains[k] = round1(units[k] * 0.5);
     }
-    return { gains, total: round1(targetUnits / 5) };
+    return { gains, total: round1(targetUnits * 0.5) };
   }
 
   /**
@@ -485,10 +485,10 @@
     const isPersonalBest = prevBest === null || finalTime < prevBest;
     const pbImprovement = prevBest !== null && finalTime < prevBest ? prevBest - finalTime : 0;
 
-    // 4. Post-race stat gains (each 0.2..1.6, total 3.0..7.0)
+    // 4. Post-race stat gains (each 0.5..5.0, total 7.5..15.0)
     const { gains: raceGains, total: raceGainTotal } = rollPostRaceGains(rFn);
 
-    // 5. Idaten Awakening (1% chance, applied AFTER normal post-race gains: +2 all stats)
+    // 5. Idaten Awakening (1% chance, applied AFTER normal post-race gains: +5 all stats)
     const idatenTriggered = rFn() < 0.01;
 
     // Calculate before / after stats using dynamic cap rules
@@ -505,7 +505,7 @@
     const displayIdatenGains = {};
     if (idatenTriggered) {
       const idatenMap = {};
-      for (const key of STAT_KEYS) idatenMap[key] = 2;
+      for (const key of STAT_KEYS) idatenMap[key] = 5;
       const idatenStep = applyGainsToStats(afterNormalStats, nextBreakthroughStat, idatenMap);
       afterAllStats = idatenStep.nextStats;
       nextBreakthroughStat = idatenStep.nextBreakthrough;
@@ -710,7 +710,7 @@
           miracleTriggered = true;
           state.miracleCount += 1;
           const miracleMap = {};
-          for (const key of STAT_KEYS) miracleMap[key] = 4;
+          for (const key of STAT_KEYS) miracleMap[key] = 7;
           const mStep = applyGainsToStats(state.stats, state.breakthroughStat || null, miracleMap);
           state.stats = mStep.nextStats;
           state.breakthroughStat = mStep.nextBreakthrough;
@@ -721,7 +721,7 @@
           addLog(
             state,
             'miracle',
-            '✨ 奇跡の大復活！全ステータス +4！',
+            '✨ 奇跡の大復活！全ステータス +7！',
             'ケガを乗り越えた驚異の回復力で大幅パワーアップ！'
           );
         } else {
@@ -790,7 +790,7 @@
         miracleTriggered = true;
         state.miracleCount += 1;
         const miracleMap = {};
-        for (const key of STAT_KEYS) miracleMap[key] = 4;
+        for (const key of STAT_KEYS) miracleMap[key] = 7;
         const mStep = applyGainsToStats(state.stats, state.breakthroughStat || null, miracleMap);
         state.stats = mStep.nextStats;
         state.breakthroughStat = mStep.nextBreakthrough;
@@ -801,7 +801,7 @@
         addLog(
           state,
           'miracle',
-          '✨ 奇跡の大復活！全ステータス +4！',
+          '✨ 奇跡の大復活！全ステータス +7！',
           'ケガを乗り越えた驚異の回復力で大幅パワーアップ！'
         );
       } else if (!finalWeek) {
@@ -869,7 +869,7 @@
       addLog(
         state,
         'idaten',
-        '⚡ 韋駄天覚醒！全ステータス さらに +2！',
+        '⚡ 韋駄天覚醒！全ステータス さらに +5！',
         '極限のレースで眠れる才能が一気に開花した！'
       );
     }

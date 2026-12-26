@@ -228,7 +228,7 @@
       el.stadiumBanner.classList.add('is-injured');
       el.phasePill.textContent = `ケガ療養中（残り${state.injuryWeeks}週）`;
       el.weekHeadline.textContent = 'ケガ中：「レース観戦」のみ実施可能です';
-      el.weekSubtext.textContent = '回復時に30%の確率で「奇跡の大復活（全能力+4）」が発生します！';
+      el.weekSubtext.textContent = '回復時に30%の確率で「奇跡の大復活（全能力+7）」が発生します！';
     } else if (raceWeek) {
       el.stadiumBanner.classList.add('is-race-week');
       el.phasePill.textContent = finalWeek ? '最終決戦！' : '公式試合ウィーク';
@@ -348,7 +348,7 @@
       for (const k of E.STAT_KEYS) {
         lastStatDeltas[k] = (lastStatDeltas[k] || 0) + (outcome.displayMiracleGains[k] || 0);
       }
-      showEventBanner('miracle', '✨ 奇跡の大復活が発生！ケガから復帰し、全ステータスが +4 されました！');
+      showEventBanner('miracle', '✨ 奇跡の大復活が発生！ケガから復帰し、全ステータスが +7 されました！');
     } else if (outcome.recovered) {
       showEventBanner('recovery', '💚 ケガから完全復帰しました！通常メニューと試合に戻れます。');
     } else if (outcome.injuryTriggered) {
@@ -369,7 +369,7 @@
 
     if (outcome.miracleTriggered) {
       lastStatDeltas = { ...outcome.displayMiracleGains };
-      showEventBanner('miracle', '✨ 奇跡の大復活が発生！ケガから復帰し、全ステータスが +4 されました！');
+      showEventBanner('miracle', '✨ 奇跡の大復活が発生！ケガから復帰し、全ステータスが +7 されました！');
     } else if (outcome.recovered && !outcome.isFinalRace) {
       showEventBanner('recovery', '💚 ケガから完全復帰しました！');
     }
@@ -471,7 +471,7 @@
     // Idaten Awakening (shown only when actually triggered)
     if (res.idatenTriggered) {
       el.resIdatenBox.className = 'res-idaten-box triggered';
-      el.resIdatenText.textContent = '⚡ 発生！！全ステータス さらに +2！';
+      el.resIdatenText.textContent = '⚡ 発生！！全ステータス さらに +5！';
     } else {
       el.resIdatenBox.className = 'res-idaten-box hidden';
       el.resIdatenText.textContent = '';
