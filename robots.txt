@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://itsuki113.github.io/track1500m-sim/sitemap.xml

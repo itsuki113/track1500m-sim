@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1500m 陸上選手育成シミュレーション</title>
+  <meta name="description" content="1年目4月から3年目10月まで1500mの陸上選手を育成し、トラックアニメーション付きレースで自己ベスト・最高ランクを目指す無料Webシミュレーションゲーム。" />
+  <link rel="canonical" href="https://itsuki113.github.io/track1500m-sim/" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="stadium-shell">
+    <!-- Top Bar: Date, Progress, Condition, Restart -->
+    <header class="top-header">
+      <div class="brand-area">
+        <div class="brand-badge">
+          <span class="lane-stripes" aria-hidden="true"></span>
+          <span>1500m</span>
+        </div>
+        <div class="brand-text">
+          <h1>1500m 陸上選手育成シミュレーション</h1>
+          <p class="brand-sub">1年目4月〜3年目10月（全123週）で最高記録へ挑め</p>
+        </div>
+      </div>
+
+      <div class="header-status-group">
+        <div class="date-card">
+          <div class="date-main">
+            <span id="dateDisplay" class="date-value">1年目 4月 第1週</span>
+            <span id="nextRaceTag" class="next-race-tag">次の試合まで あと1週</span>
+          </div>
+          <div class="career-progress-wrap">
+            <div class="career-progress-bar">
+              <div id="careerProgressFill" class="career-progress-fill" style="width: 1%;"></div>
+            </div>
+            <span id="careerWeekCount" class="career-week-count">1 / 123週</span>
+          </div>
+        </div>
+
+        <div id="conditionBadge" class="condition-badge healthy">
+          <span class="condition-dot"></span>
+          <span id="conditionText">状態：健康</span>
+        </div>
+
+        <button id="restartBtn" class="btn-restart" type="button" title="最初からやり直す">
+          ↺ リスタート
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Dashboard Grid -->
+    <main class="dashboard-grid">
+      <!-- Left Column: Stats, Predicted Times, Personal Best -->
+      <section class="left-panel">
+        <!-- Personal Best Card -->
+        <div class="card pb-card">
+          <div class="card-header-row">
+            <h2 class="card-title">🏆 自己ベスト記録（1500m）</h2>
+            <span id="pbRankBadge" class="pb-rank-pill">--</span>
+          </div>
+          <div id="pbTimeDisplay" class="pb-time-value">--分--秒--</div>
+          <div id="pbMetaDisplay" class="pb-meta">まだ公式記録がありません</div>
+        </div>
+
+        <!-- 5 Athlete Stats -->
+        <div class="card stats-card">
+          <div class="card-header-row">
+            <h2 class="card-title">📊 選手ステータス</h2>
+            <span id="statSumBadge" class="stat-sum-pill">合計 0</span>
+          </div>
+          <div id="statsList" class="stats-list"></div>
+        </div>
+      </section>
+
+      <!-- Center / Bottom Action Column -->
+      <section class="center-panel">
+        <!-- Track Banner / Current Week Overview -->
+        <div class="card stadium-banner">
+          <div class="banner-top">
+            <div>
+              <span id="phasePill" class="phase-pill">トレーニング週</span>
+              <h2 id="weekHeadline" class="week-headline">今週のメニューを選択してください</h2>
+            </div>
+            <div class="race-count-box">
+              <span class="race-count-label">出走試合数</span>
+              <span id="raceCountVal" class="race-count-num">0戦</span>
+            </div>
+          </div>
+          <p id="weekSubtext" class="week-subtext">
+            試合スケジュール：4・5・6月は第2・4週、3・7・8・9月は第3週、3年目10月第3週が最終決戦！
+          </p>
+          <!-- Toast area for rare events like injury / miracle recovery -->
+          <div id="eventAlertBanner" class="event-alert-banner hidden"></div>
+        </div>
+
+        <!-- Action Panel: Switches between 6 Trainings and Race Start -->
+        <div class="card action-card">
+          <div class="card-header-row">
+            <h2 id="actionCardTitle" class="card-title">🏃 トレーニング選択（1週間進行）</h2>
+            <span id="actionCardHint" class="card-hint">100未満は稀に+10の大成長！</span>
+          </div>
+
+          <!-- 6 Training Buttons -->
+          <div id="trainingGrid" class="training-grid"></div>
+
+          <!-- Race Week Call-to-Action (hidden on normal weeks) -->
+          <div id="raceActionBox" class="race-action-box hidden">
+            <div class="race-card-inner">
+              <div class="race-flag-icon">🏟️</div>
+              <div class="race-info-block">
+                <span id="raceTypeBadge" class="race-type-badge">公式戦・1500m（3.75周）</span>
+                <h3 id="raceTitlePreview" class="race-title-preview">1年目 4月 春季記録会 1500m</h3>
+                <p id="raceDescPreview" class="race-desc-preview">
+                  トラック3.75周の真剣勝負！接触イベント（3〜5回）とレースIQの展開力がタイムを左右します。
+                </p>
+              </div>
+              <button id="startRaceBtn" class="btn-start-race" type="button">
+                🔫 試合開始！
+              </button>
+              <button id="skipRaceInjuryBtn" class="btn-skip-injury hidden" type="button">
+                🏥 試合を欠場して療養する
+              </button>
+            </div>
+          </div>
+
+          <!-- Game Over Banner (if user closed ending modal) -->
+          <div id="gameOverActionBox" class="gameover-action-box hidden">
+            <p>3年間の育成が終了しました。</p>
+            <div class="gameover-action-btns">
+              <button id="reopenFinalBtn" class="btn-primary" type="button">🏆 最終結果・ランクを見る</button>
+              <button id="newGameFromPanelBtn" class="btn-secondary" type="button">↺ 新しく育成する</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Activity & Event Log -->
+      <aside class="right-panel">
+        <div class="card log-card">
+          <div class="card-header-row">
+            <h2 class="card-title">📋 トレーニング・イベントログ</h2>
+            <span id="logCountPill" class="card-hint">1件</span>
+          </div>
+          <div id="logList" class="log-list"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Race Track & Post-Race Result Modal -->
+  <div id="raceModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="raceModalTitle">
+    <div class="modal-dialog race-modal-dialog">
+      <div class="modal-header">
+        <div>
+          <span id="raceModalDate" class="modal-date-tag">1年目 4月 第2週</span>
+          <h2 id="raceModalTitle" class="modal-title">春季記録会 1500m</h2>
+        </div>
+        <button id="skipAnimBtn" class="btn-skip-anim" type="button">演出スキップ ⏭</button>
+      </div>
+
+      <!-- Phase 1: Track Animation Stage -->
+      <div id="raceAnimStage" class="race-anim-stage">
+        <div class="race-live-hud">
+          <div class="hud-cell">
+            <span class="hud-label">経過タイム</span>
+            <span id="hudElapsed" class="hud-val mono">0分00秒00</span>
+          </div>
+          <div class="hud-cell">
+            <span class="hud-label">残り距離</span>
+            <span id="hudRemaining" class="hud-val">1500m</span>
+          </div>
+          <div class="hud-cell">
+            <span class="hud-label">周回状況</span>
+            <span id="hudLap" class="hud-val">1周目</span>
+          </div>
+          <div class="hud-cell">
+            <span class="hud-label">現在順位</span>
+            <span id="hudRank" class="hud-val">-- / 8位</span>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="raceCanvas" width="820" height="440"></canvas>
+        </div>
+
+        <div class="race-ticker-wrap">
+          <span class="ticker-label">LIVE実況</span>
+          <div id="raceContactFeed" class="race-contact-feed">
+            <span class="ticker-placeholder">号砲一閃！各選手1500m（3.75周）のスタートを切りました！</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phase 2: Post-Race Results Summary -->
+      <div id="raceResultStage" class="race-result-stage hidden">
+        <div class="result-hero">
+          <div class="result-time-block">
+            <span class="result-label">FINAL TIME（1500m）</span>
+            <div class="result-time-row">
+              <span id="resFinalTime" class="result-final-time">3分45秒12</span>
+              <span id="resPbBadge" class="res-pb-badge hidden">NEW PB! 自己ベスト更新</span>
+            </div>
+            <div id="resSubInfo" class="result-sub-info">着順：2位 / 8人</div>
+          </div>
+        </div>
+
+        <div class="result-columns">
+          <!-- Left: Time Breakdown (Base + Contacts + Race IQ) -->
+          <div class="result-box">
+            <h3 class="result-box-title">⏱️ タイム内訳 & レースIQ補正</h3>
+            <div class="breakdown-row">
+              <span>基礎1500mタイム（1000m×1.5）</span>
+              <strong id="resBaseTime" class="mono">--</strong>
+            </div>
+            <div class="breakdown-row">
+              <span>接触イベント合計（<span id="resContactCount">0</span>回）</span>
+              <strong id="resContactTotal" class="mono">--</strong>
+            </div>
+            <div id="resContactDetails" class="contact-chips"></div>
+            <div class="breakdown-row iq-row">
+              <span>レースIQによる補正結果</span>
+              <strong id="resIqDelta" class="mono">--</strong>
+            </div>
+            <p id="resIqDesc" class="iq-desc-text"></p>
+          </div>
+
+          <!-- Right: Stat Growth + Idaten Awakening -->
+          <div class="result-box">
+            <h3 class="result-box-title">📈 試合後のステータス成長</h3>
+            <div id="resStatGainsList" class="res-stat-gains-list"></div>
+            <div class="res-gain-total-row">
+              <span>通常成長 合計</span>
+              <strong id="resGainTotal">+0</strong>
+            </div>
+
+            <div id="resIdatenBox" class="res-idaten-box none">
+              <span class="idaten-badge-label">韋駄天覚醒</span>
+              <span id="resIdatenText">なし</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer-actions">
+          <button id="closeRaceResultBtn" class="btn-primary btn-large" type="button">
+            次の週へ進む ▶
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Final Career Result & Rank Modal -->
+  <div id="finalModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog final-modal-dialog">
+      <div class="final-header">
+        <span class="final-eyebrow">3年間の育成完了 — CAREER FINALE</span>
+        <h2>🏆 最終記録・選手ランク発表</h2>
+      </div>
+
+      <div class="final-hero">
+        <div id="finalRankCircle" class="final-rank-circle">S</div>
+        <div class="final-rank-info">
+          <div id="finalRankTitle" class="final-rank-title">世界大会ファイナリスト</div>
+          <div class="final-best-row">
+            <span class="final-best-label">最終自己ベスト</span>
+            <span id="finalBestTime" class="final-best-time">3分32秒15</span>
+          </div>
+          <p id="finalRankComment" class="final-rank-comment"></p>
+        </div>
+      </div>
+
+      <div class="final-metrics-grid">
+        <div class="final-metric">
+          <span>出走試合数</span>
+          <strong id="finRacesRun">0戦</strong>
+        </div>
+        <div class="final-metric">
+          <span>練習回数</span>
+          <strong id="finTrainings">0回</strong>
+        </div>
+        <div class="final-metric">
+          <span>韋駄天覚醒</span>
+          <strong id="finIdaten">0回</strong>
+        </div>
+        <div class="final-metric">
+          <span>ケガ / 大復活</span>
+          <strong id="finInjuryMiracle">0回 / 0回</strong>
+        </div>
+      </div>
+
+      <div class="final-stats-section">
+        <h3>最終ステータス</h3>
+        <div id="finalStatsRow" class="final-stats-row"></div>
+      </div>
+
+      <div class="final-history-section">
+        <h3>主な試合記録（直近・ベスト）</h3>
+        <div id="finalHistoryList" class="final-history-list"></div>
+      </div>
+
+      <div class="modal-footer-actions">
+        <button id="finalCloseBtn" class="btn-secondary" type="button">ログを確認する</button>
+        <button id="finalRestartBtn" class="btn-primary btn-large" type="button">🏃 もう一度育成する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Restart Confirm Modal -->
+  <div id="restartModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog confirm-modal-dialog">
+      <h3>最初からやり直しますか？</h3>
+      <p>現在の育成データと記録はリセットされ、新しい初期ステータス（合計110〜150）で1年目4月から再スタートします。</p>
+      <div class="modal-footer-actions">
+        <button id="cancelRestartBtn" class="btn-secondary" type="button">キャンセル</button>
+        <button id="confirmRestartBtn" class="btn-danger" type="button">リスタートする</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/engine.js"></script>
+  <script src="js/raceCanvas.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
