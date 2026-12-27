@@ -380,32 +380,48 @@
   }
 
   /**
-   * Post-race stat gains:
-   * - All 5 stats gain between 0.5 and 5.0 (steps of 0.5)
-   * - Total gain across all 5 stats is uniform in [7.5, 15.0] (steps of 0.5)
+   * Determine post-race stat gain tier by 1500m race result (finalTime in seconds):
+   * - Slower than 6:00 (> 360s):       each 1.5..5.0 (step 0.5), total 8.0..15.0
+   * - 5:00 to 6:00 (300s..360s):       each 1.0..4.5 (step 0.5), total 7.0..12.0
+   * - 4:00 to 5:00 (240s..300s):       each 0.5..4.0 (step 0.5), total 6.0..10.0
+   * - Faster than 4:00 (< 240s):       each 0.2..3.0 (step 0.2), total 5.0..10.0
    */
-  function rollPostRaceGains(rng) {
+  function getPostRaceGainTier(finalTime) {
+    if (finalTime > 360.0) {
+      return { step: 0.5, minUnits: 3, maxUnits: 10, totalMinUnits: 16, totalMaxUnits: 30 };
+    }
+    if (finalTime >= 300.0) {
+      return { step: 0.5, minUnits: 2, maxUnits: 9, totalMinUnits: 14, totalMaxUnits: 24 };
+    }
+    if (finalTime >= 240.0) {
+      return { step: 0.5, minUnits: 1, maxUnits: 8, totalMinUnits: 12, totalMaxUnits: 20 };
+    }
+    return { step: 0.2, minUnits: 1, maxUnits: 15, totalMinUnits: 25, totalMaxUnits: 50 };
+  }
+
+  /**
+   * Post-race stat gains based on race finish time.
+   */
+  function rollPostRaceGains(finalTime, rng) {
     const rFn = rng || Math.random;
-    const targetUnits = randInt(15, 30, rFn); // 1 unit = 0.5 -> total 7.5..15.0
-    const units = {
-      speed: 1,
-      speedEndurance: 1,
-      stamina: 1,
-      physical: 1,
-      raceIQ: 1,
-    };
-    let remaining = targetUnits - 5;
+    const tier = getPostRaceGainTier(finalTime);
+    const targetUnits = randInt(tier.totalMinUnits, tier.totalMaxUnits, rFn);
+    const units = {};
+    for (const k of STAT_KEYS) {
+      units[k] = tier.minUnits;
+    }
+    let remaining = targetUnits - tier.minUnits * STAT_KEYS.length;
     while (remaining > 0) {
-      const eligible = STAT_KEYS.filter((k) => units[k] < 10); // max 10 units = 5.0
+      const eligible = STAT_KEYS.filter((k) => units[k] < tier.maxUnits);
       const pick = eligible[Math.floor(rFn() * eligible.length)];
       units[pick] += 1;
       remaining -= 1;
     }
     const gains = {};
     for (const k of STAT_KEYS) {
-      gains[k] = round1(units[k] * 0.5);
+      gains[k] = round1(units[k] * tier.step);
     }
-    return { gains, total: round1(targetUnits * 0.5) };
+    return { gains, total: round1(targetUnits * tier.step) };
   }
 
   /**
@@ -485,8 +501,8 @@
     const isPersonalBest = prevBest === null || finalTime < prevBest;
     const pbImprovement = prevBest !== null && finalTime < prevBest ? prevBest - finalTime : 0;
 
-    // 4. Post-race stat gains (each 0.5..5.0, total 7.5..15.0)
-    const { gains: raceGains, total: raceGainTotal } = rollPostRaceGains(rFn);
+    // 4. Post-race stat gains (tiered by finalTime)
+    const { gains: raceGains, total: raceGainTotal } = rollPostRaceGains(finalTime, rFn);
 
     // 5. Idaten Awakening (1% chance, applied AFTER normal post-race gains: +5 all stats)
     const idatenTriggered = rFn() < 0.01;

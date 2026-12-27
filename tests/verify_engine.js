@@ -144,21 +144,32 @@ test('Training gain exact probability boundaries (1/5 scale)', () => {
   assert.strictEqual(E.rollTrainingGain('watch', 110, () => 0.85), 0.6);
 });
 
-// 7. Post-race stat gains: each 0.5..5.0, sum 7.5..15.0
-test('Post-race stat gains: each in [0.5,5.0] and sum in [7.5,15.0] over 5,000 trials', () => {
-  const seenTotals = new Set();
-  for (let i = 0; i < 5000; i++) {
-    const { gains, total } = E.rollPostRaceGains();
-    assert.ok(total >= 7.5 && total <= 15.0, `Total ${total} out of [7.5,15.0]`);
-    seenTotals.add(total);
-    let sum = 0;
-    for (const k of E.STAT_KEYS) {
-      assert.ok(gains[k] >= 0.5 && gains[k] <= 5.0, `${k}=${gains[k]} out of [0.5,5.0]`);
-      sum += gains[k];
+// 7. Post-race stat gains across all 4 finish-time tiers
+test('Post-race stat gains match all 4 race-time tiers over 2,000 trials each', () => {
+  const tiers = [
+    { label: '>6:00', time: 400.0, minEach: 1.5, maxEach: 5.0, minTot: 8.0, maxTot: 15.0, expectedTotals: 15 },
+    { label: '5:00-6:00', time: 330.0, minEach: 1.0, maxEach: 4.5, minTot: 7.0, maxTot: 12.0, expectedTotals: 11 },
+    { label: '4:00-5:00', time: 270.0, minEach: 0.5, maxEach: 4.0, minTot: 6.0, maxTot: 10.0, expectedTotals: 9 },
+    { label: '<4:00', time: 220.0, minEach: 0.2, maxEach: 3.0, minTot: 5.0, maxTot: 10.0, expectedTotals: 26 },
+  ];
+  for (const t of tiers) {
+    const seenTotals = new Set();
+    for (let i = 0; i < 2000; i++) {
+      const { gains, total } = E.rollPostRaceGains(t.time);
+      assert.ok(total >= t.minTot && total <= t.maxTot, `${t.label}: total ${total} out of [${t.minTot},${t.maxTot}]`);
+      seenTotals.add(total);
+      let sum = 0;
+      for (const k of E.STAT_KEYS) {
+        assert.ok(
+          gains[k] >= t.minEach && gains[k] <= t.maxEach,
+          `${t.label}: ${k}=${gains[k]} out of [${t.minEach},${t.maxEach}]`
+        );
+        sum += gains[k];
+      }
+      assert.strictEqual(E.round1(sum), total);
     }
-    assert.strictEqual(E.round1(sum), total);
+    assert.strictEqual(seenTotals.size, t.expectedTotals, `${t.label}: expected ${t.expectedTotals} distinct totals`);
   }
-  assert.strictEqual(seenTotals.size, 16, 'All 16 totals 7.5..15.0 (step 0.5) should be hit');
 });
 
 // 8. Physical=100 and RaceIQ=100 produce 0 delta; final time never below 195.0s
