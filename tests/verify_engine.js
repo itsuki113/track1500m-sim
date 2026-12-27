@@ -342,6 +342,15 @@ test('Placement Race IQ bonus applies +2 / +1 / +0.5 / 0 accurately', () => {
   assert.ok(seenPlacements.has(1), '1st place should be achievable');
   assert.ok(seenPlacements.has(2), '2nd place should be achievable');
   assert.ok(seenPlacements.has(3), '3rd place should be achievable');
+
+  // Verify well-spread placements across all 1st–8th at stats=100 (no artificial clustering at 4th)
+  const st100 = E.createInitialState();
+  st100.stats = { speed: 100, speedEndurance: 100, stamina: 100, physical: 100, raceIQ: 100 };
+  const counts = Array(9).fill(0);
+  for (let i = 0; i < 1000; i++) counts[E.simulateRace(st100).placement]++;
+  for (let rank = 1; rank <= 8; rank++) {
+    assert.ok(counts[rank] >= 60 && counts[rank] <= 220, `Rank ${rank} count ${counts[rank]}/1000 out of natural spread`);
+  }
 });
 
 console.log(`\nALL ${passed} TESTS PASSED!`);

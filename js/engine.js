@@ -508,16 +508,21 @@
     const isPersonalBest = prevBest === null || finalTime < prevBest;
     const pbImprovement = prevBest !== null && finalTime < prevBest ? prevBest - finalTime : 0;
 
-    // 4. Generate rival times seeded around athlete's base1500m ability and determine placement
-    const rivalOffsets = [-3.5, -1.5, 0.2, 1.8, 3.6, 5.8, 8.5];
+    // 4. Generate dynamic rival field (varies by heat strength + player's race performance)
+    //    so placements spread naturally across 1st–8th while rewarding good runs.
     const rivalNames = ['黒田', '佐藤', '高橋', '伊藤', '渡辺', '中村', '小林'];
     const rivalColors = ['#ef4444', '#3b82f6', '#a855f7', '#ec4899', '#14b8a6', '#f97316', '#64748b'];
-    const rivals = rivalOffsets.map((offset, idx) => {
-      const jitter = (rFn() - 0.5) * 3.0;
-      const rTime = Math.max(MIN_1500M_TIME, predicted.base1500 + offset + jitter);
+    const perfDelta = finalTime - predicted.base1500;
+    const clampedPerfShift = Math.max(-10, Math.min(10, perfDelta * 0.35));
+    const heatShift = (rFn() - 0.5) * 14.0; // -7.0s (tough heat) to +7.0s (favorable heat)
+    const heatCenter = finalTime - clampedPerfShift + heatShift;
+
+    const rivals = rivalNames.map((name, idx) => {
+      const spread = (rFn() - 0.5) * 14.0; // -7.0s to +7.0s individual variation
+      const rTime = Math.max(MIN_1500M_TIME, heatCenter + spread);
       return {
         id: idx + 1,
-        name: rivalNames[idx],
+        name,
         color: rivalColors[idx],
         finishTime: rTime,
         laneOffset: (idx % 3) * 0.25 + 0.12,
