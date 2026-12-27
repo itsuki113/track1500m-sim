@@ -322,4 +322,26 @@ test('Dynamic caps: physical & raceIQ uncapped; first core stat over 105 gets 12
   assert.strictEqual(step.nextStats.raceIQ, 210);
 });
 
+// 15. Placement Race IQ bonus (1st +2, 2nd +1, 3rd +0.5, 4th+ 0)
+test('Placement Race IQ bonus applies +2 / +1 / +0.5 / 0 accurately', () => {
+  assert.strictEqual(E.getPlacementRaceIQBonus(1), 2);
+  assert.strictEqual(E.getPlacementRaceIQBonus(2), 1);
+  assert.strictEqual(E.getPlacementRaceIQBonus(3), 0.5);
+  assert.strictEqual(E.getPlacementRaceIQBonus(4), 0);
+  assert.strictEqual(E.getPlacementRaceIQBonus(8), 0);
+
+  // Verify 1st, 2nd, 3rd placements are all genuinely achievable across simulated races
+  const st = E.createInitialState();
+  st.stats = { speed: 95, speedEndurance: 95, stamina: 100, physical: 115, raceIQ: 115 };
+  const seenPlacements = new Set();
+  for (let i = 0; i < 300; i++) {
+    const res = E.simulateRace(st);
+    seenPlacements.add(res.placement);
+    assert.strictEqual(res.placementIqBonus, E.getPlacementRaceIQBonus(res.placement));
+  }
+  assert.ok(seenPlacements.has(1), '1st place should be achievable');
+  assert.ok(seenPlacements.has(2), '2nd place should be achievable');
+  assert.ok(seenPlacements.has(3), '3rd place should be achievable');
+});
+
 console.log(`\nALL ${passed} TESTS PASSED!`);

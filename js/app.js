@@ -455,10 +455,16 @@
       const after = E.getDisplayStat(res.afterNormalStats[key]);
       const gainInt = res.displayRaceGains[key];
       const gainBadge = gainInt > 0 ? ` (+${gainInt})` : '';
+      const podiumTag =
+        key === 'raceIQ' && res.placementIqBonus > 0
+          ? ` <span class="res-podium-bonus">${
+              res.placement === 1 ? '🥇1位ボーナス' : res.placement === 2 ? '🥈2位ボーナス' : '🥉3位ボーナス'
+            }</span>`
+          : '';
       const row = document.createElement('div');
       row.className = 'res-gain-row';
       row.innerHTML = `
-        <span>${meta.name}</span>
+        <span>${meta.name}${podiumTag}</span>
         <span>
           <span class="mono">${before} → ${after}</span>
           ${gainBadge ? `<span class="res-gain-val">${gainBadge}</span>` : ''}

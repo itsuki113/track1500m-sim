@@ -424,6 +424,13 @@
     return { gains, total: round1(targetUnits * tier.step) };
   }
 
+  function getPlacementRaceIQBonus(placement) {
+    if (placement === 1) return 2;
+    if (placement === 2) return 1;
+    if (placement === 3) return 0.5;
+    return 0;
+  }
+
   /**
    * Simulate a 1500m race without mutating state yet.
    * Returns complete breakdown for track animation & post-race modal.
@@ -501,15 +508,43 @@
     const isPersonalBest = prevBest === null || finalTime < prevBest;
     const pbImprovement = prevBest !== null && finalTime < prevBest ? prevBest - finalTime : 0;
 
-    // 4. Post-race stat gains (tiered by finalTime)
-    const { gains: raceGains, total: raceGainTotal } = rollPostRaceGains(finalTime, rFn);
+    // 4. Generate rival times seeded around athlete's base1500m ability and determine placement
+    const rivalOffsets = [-3.5, -1.5, 0.2, 1.8, 3.6, 5.8, 8.5];
+    const rivalNames = ['黒田', '佐藤', '高橋', '伊藤', '渡辺', '中村', '小林'];
+    const rivalColors = ['#ef4444', '#3b82f6', '#a855f7', '#ec4899', '#14b8a6', '#f97316', '#64748b'];
+    const rivals = rivalOffsets.map((offset, idx) => {
+      const jitter = (rFn() - 0.5) * 3.0;
+      const rTime = Math.max(MIN_1500M_TIME, predicted.base1500 + offset + jitter);
+      return {
+        id: idx + 1,
+        name: rivalNames[idx],
+        color: rivalColors[idx],
+        finishTime: rTime,
+        laneOffset: (idx % 3) * 0.25 + 0.12,
+        kickBias: (rFn() - 0.5) * 0.06,
+      };
+    });
 
-    // 5. Idaten Awakening (1% chance, applied AFTER normal post-race gains: +5 all stats)
+    const allTimes = [
+      { isPlayer: true, time: finalTime },
+      ...rivals.map((rv) => ({ isPlayer: false, time: rv.finishTime })),
+    ].sort((a, b) => a.time - b.time || (a.isPlayer ? -1 : b.isPlayer ? 1 : 0));
+    const placement = allTimes.findIndex((x) => x.isPlayer) + 1;
+
+    // 5. Post-race stat gains (tiered by finalTime) + placement Race IQ bonus
+    const { gains: raceGains, total: raceGainTotal } = rollPostRaceGains(finalTime, rFn);
+    const placementIqBonus = getPlacementRaceIQBonus(placement);
+    const combinedRaceGains = {
+      ...raceGains,
+      raceIQ: round1(raceGains.raceIQ + placementIqBonus),
+    };
+
+    // 6. Idaten Awakening (1% chance, applied AFTER normal post-race gains: +5 all stats)
     const idatenTriggered = rFn() < 0.01;
 
     // Calculate before / after stats using dynamic cap rules
     const beforeStats = { ...stats };
-    const normalStep = applyGainsToStats(beforeStats, state.breakthroughStat || null, raceGains);
+    const normalStep = applyGainsToStats(beforeStats, state.breakthroughStat || null, combinedRaceGains);
     const afterNormalStats = normalStep.nextStats;
     const actualRaceGains = normalStep.actualGains;
     const displayRaceGains = normalStep.displayGains;
@@ -531,30 +566,6 @@
       }
     }
 
-    // Generate rival times around the player's time so the track race is exciting
-    const rivalOffsets = [-4.2, -1.8, -0.5, 1.4, 3.3, 6.1, 9.5];
-    const rivalNames = ['黒田', '佐藤', '高橋', '伊藤', '渡辺', '中村', '小林'];
-    const rivalColors = ['#ef4444', '#3b82f6', '#a855f7', '#ec4899', '#14b8a6', '#f97316', '#64748b'];
-    const rivals = rivalOffsets.map((offset, idx) => {
-      const jitter = (rFn() - 0.5) * 1.4;
-      const rTime = Math.max(MIN_1500M_TIME, finalTime + offset + jitter);
-      return {
-        id: idx + 1,
-        name: rivalNames[idx],
-        color: rivalColors[idx],
-        finishTime: rTime,
-        laneOffset: (idx % 3) * 0.25 + 0.12,
-        kickBias: (rFn() - 0.5) * 0.06,
-      };
-    });
-
-    // Compute player's finishing rank among 8 runners
-    const allTimes = [
-      { isPlayer: true, time: finalTime },
-      ...rivals.map((rv) => ({ isPlayer: false, time: rv.finishTime })),
-    ].sort((a, b) => a.time - b.time);
-    const placement = allTimes.findIndex((x) => x.isPlayer) + 1;
-
     return {
       title: getRaceTitle(state.year, state.month, state.week),
       year: state.year,
@@ -573,10 +584,11 @@
       isPersonalBest,
       pbImprovement,
       placement,
+      placementIqBonus,
       totalRunners: rivals.length + 1,
       rivals,
-      rolledRaceGains: raceGains,
-      rolledRaceGainTotal: raceGainTotal,
+      rolledRaceGains: combinedRaceGains,
+      rolledRaceGainTotal: round1(raceGainTotal + placementIqBonus),
       actualRaceGains,
       displayRaceGains,
       displayRaceGainTotal,
@@ -998,6 +1010,7 @@
     getWeeksUntilNextRace,
     rollTrainingGain,
     rollPostRaceGains,
+    getPlacementRaceIQBonus,
     simulateRace,
     createInitialState,
     performTraining,
